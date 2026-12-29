@@ -173,7 +173,26 @@ const MessageWithForm = ({ chatId }: MessageWithFormProps) => {
   };
 
   const handleRetry = () => {
-    regenerate();
+    const model = selectedModel || data?.data?.model;
+    if (messages.length > 0) {
+      regenerate({
+        body: {
+          model,
+          chatId,
+        },
+      });
+    } else if (initialMessages.length > 0 && model) {
+      sendMessage(
+        { text: "" },
+        {
+          body: {
+            model,
+            chatId,
+            skipUserMessage: true,
+          },
+        }
+      );
+    }
   };
 
   const handleStop = () => {
