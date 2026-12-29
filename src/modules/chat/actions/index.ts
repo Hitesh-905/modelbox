@@ -167,7 +167,11 @@ export const getChatById = async (chatId: string) => {
         userId: user.id,
       },
       include: {
-        messages: true,
+        messages: {
+          orderBy: {
+            createdAt: "asc",
+          },
+        },
       },
     });
 

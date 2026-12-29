@@ -150,18 +150,56 @@ const MessageWithForm = ({ chatId }: MessageWithFormProps) => {
     router,
   ]);
 
-  // 3. Merge persisted DB messages with live optimistic messages (hide empty auto-trigger bubbles)
-  const messagesToRender: UIMessageLike[] = [
-    ...initialMessages,
-    ...(messages as unknown as UIMessageLike[]).filter((msg) =>
+  // 3. Merge persisted DB messages with live optimistic messages (hide empty & deduplicate refetched overlap)
+  const messagesToRender = useMemo<UIMessageLike[]>(() => {
+    const hasRenderableContent = (msg: UIMessageLike) =>
       (msg.parts || []).some(
         (p) =>
           (p.type === "text" || p.type === "reasoning") &&
           typeof p.text === "string" &&
           p.text.trim().length > 0
-      )
-    ),
-  ];
+      );
+
+    const getSignature = (msg: UIMessageLike) => {
+      const content = (msg.parts || [])
+        .filter(
+          (p) =>
+            (p.type === "text" || p.type === "reasoning") &&
+            typeof p.text === "string"
+        )
+        .map((p) => `${p.type}:${(p.text || "").trim()}`)
+        .join("|");
+      return `${msg.role}|${content}`;
+    };
+
+    const nonEmptyInitial = initialMessages.filter(hasRenderableContent);
+    const seenIds = new Set(nonEmptyInitial.map((m) => m.id));
+    const liveMessages = (messages as unknown as UIMessageLike[]).filter(
+      (msg) => hasRenderableContent(msg) && !seenIds.has(msg.id)
+    );
+
+    const initialSigs = nonEmptyInitial.map(getSignature);
+    const liveSigs = liveMessages.map(getSignature);
+
+    // Drop the largest prefix of liveMessages that already matches the suffix of initialMessages
+    const maxOverlap = Math.min(initialSigs.length, liveSigs.length);
+    let overlap = 0;
+    for (let k = maxOverlap; k > 0; k--) {
+      let matches = true;
+      for (let i = 0; i < k; i++) {
+        if (initialSigs[initialSigs.length - k + i] !== liveSigs[i]) {
+          matches = false;
+          break;
+        }
+      }
+      if (matches) {
+        overlap = k;
+        break;
+      }
+    }
+
+    return [...nonEmptyInitial, ...liveMessages.slice(overlap)];
+  }, [initialMessages, messages]);
 
   const handleSubmit = () => {
     if (!input.trim()) return;

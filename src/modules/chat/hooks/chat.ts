@@ -7,6 +7,7 @@ export const useGetChatById = (chatId: string) => {
   return useQuery({
     queryKey: ["chats", chatId],
     queryFn: () => getChatById(chatId),
+    refetchOnWindowFocus: false,
   });
 };
 
