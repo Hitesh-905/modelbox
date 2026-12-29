@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -5,7 +6,11 @@ import { currentUser } from "@/modules/authentication/actions";
 import ChatSidebar from "@/modules/chat/components/chat-sidebar";
 import Header from "@/modules/chat/components/header";
 
-const Layout = async ({ children }: { children: React.ReactNode }) => {
+async function AuthenticatedShell({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -24,6 +29,14 @@ const Layout = async ({ children }: { children: React.ReactNode }) => {
         {children}
       </main>
     </div>
+  );
+}
+
+const Layout = ({ children }: { children: React.ReactNode }) => {
+  return (
+    <Suspense fallback={null}>
+      <AuthenticatedShell>{children}</AuthenticatedShell>
+    </Suspense>
   );
 };
 
