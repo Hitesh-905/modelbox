@@ -2,10 +2,12 @@
 
 import { useState, useEffect, type FormEvent } from "react";
 import { Send } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
 import { useAIModels } from "@/modules/ai-agent/hook/ai-agent";
+import { useCreateChat } from "../hooks/chat";
 import { ModelSelector } from "./model-selector";
 
 interface ChatMessageFormProps {
@@ -18,6 +20,7 @@ const ChatMessageForm = ({
   onMessageChange,
 }: ChatMessageFormProps) => {
   const { data: models, isPending } = useAIModels();
+  const { mutateAsync, isPending: isChatPending } = useCreateChat();
   const [selectedModel, setSelectedModel] = useState<string | null>(
     models?.models?.[0]?.id || null
   );
@@ -33,9 +36,16 @@ const ChatMessageForm = ({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      console.log("Message sent:", message);
+      await mutateAsync({
+        content: message,
+        model: selectedModel || models?.models?.[0]?.id || "",
+      });
+      toast.success("Message sent successfully");
     } catch (error) {
       console.error("Failed to send message:", error);
+      toast.error("Failed to send message");
+    } finally {
+      setMessage("");
     }
   };
 
@@ -73,9 +83,10 @@ const ChatMessageForm = ({
             <Button
               type="submit"
               size="sm"
+              disabled={isChatPending}
               className="h-8 w-8 p-0 rounded-full"
             >
-              <Send className="h-4 w-4" />
+              {isChatPending ? <Spinner /> : <Send className="h-4 w-4" />}
             </Button>
           </div>
         </div>
