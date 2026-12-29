@@ -89,7 +89,7 @@ const MessageWithForm = ({ chatId }: MessageWithFormProps) => {
   }, [data]);
 
   // 2. Initialize Vercel AI SDK useChat hook
-  const { stop, messages, status, sendMessage, regenerate } = useChat({
+  const { stop, messages, status, error, sendMessage, regenerate } = useChat({
     transport: new DefaultChatTransport({
       api: "/api/chat",
     }),
@@ -150,10 +150,17 @@ const MessageWithForm = ({ chatId }: MessageWithFormProps) => {
     router,
   ]);
 
-  // 3. Merge persisted DB messages with live optimistic messages
+  // 3. Merge persisted DB messages with live optimistic messages (hide empty auto-trigger bubbles)
   const messagesToRender: UIMessageLike[] = [
     ...initialMessages,
-    ...(messages as unknown as UIMessageLike[]),
+    ...(messages as unknown as UIMessageLike[]).filter((msg) =>
+      (msg.parts || []).some(
+        (p) =>
+          (p.type === "text" || p.type === "reasoning") &&
+          typeof p.text === "string" &&
+          p.text.trim().length > 0
+      )
+    ),
   ];
 
   const handleSubmit = () => {
@@ -259,6 +266,12 @@ const MessageWithForm = ({ chatId }: MessageWithFormProps) => {
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Spinner />
                 <span className="text-sm">AI is thinking...</span>
+              </div>
+            )}
+
+            {error && (
+              <div className="rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                {error.message || "Failed to generate a response."}
               </div>
             )}
           </ConversationContent>

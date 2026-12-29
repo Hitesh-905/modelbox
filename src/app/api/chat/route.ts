@@ -91,10 +91,21 @@ export async function POST(req: Request) {
       .map(convertStoredMessageToUI)
       .filter((msg): msg is UIMessage => msg !== null);
 
-    // 3. Normalize incoming messages and merge with history
-    const normalizedNewMessages = Array.isArray(newMessages)
-      ? newMessages
-      : [newMessages];
+    // 3. Normalize incoming messages, drop empty turns, and merge with history
+    const normalizedNewMessages = (
+      Array.isArray(newMessages) ? newMessages : [newMessages]
+    ).filter((msg) => {
+      if (!msg) return false;
+      if (Array.isArray(msg.parts)) {
+        return msg.parts.some(
+          (p) =>
+            p.type === "text" &&
+            typeof p.text === "string" &&
+            p.text.trim().length > 0
+        );
+      }
+      return typeof msg.content === "string" && msg.content.trim().length > 0;
+    });
 
     const allUIMessages = [
       ...uiMessages,
