@@ -139,6 +139,10 @@ export async function POST(req: Request) {
     return result.toUIMessageStreamResponse({
       sendReasoning: true,
       originalMessages: allUIMessages,
+      onError: (error) => {
+        console.error("Stream error:", error);
+        return error instanceof Error ? error.message : String(error);
+      },
       onFinish: async ({ responseMessage }) => {
         try {
           if (!chatId) return;
