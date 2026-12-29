@@ -4,6 +4,9 @@ import { useState, useEffect, type FormEvent } from "react";
 import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Spinner } from "@/components/ui/spinner";
+import { useAIModels } from "@/modules/ai-agent/hook/ai-agent";
+import { ModelSelector } from "./model-selector";
 
 interface ChatMessageFormProps {
   initialMessage?: string;
@@ -14,6 +17,10 @@ const ChatMessageForm = ({
   initialMessage,
   onMessageChange,
 }: ChatMessageFormProps) => {
+  const { data: models, isPending } = useAIModels();
+  const [selectedModel, setSelectedModel] = useState<string | null>(
+    models?.models?.[0]?.id || null
+  );
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -52,9 +59,15 @@ const ChatMessageForm = ({
           {/* Bottom Toolbar */}
           <div className="flex items-center justify-between gap-2 px-3 py-2 border-t">
             <div className="flex items-center gap-1">
-              <Button type="button" variant="outline" size="sm">
-                Select Model
-              </Button>
+              {isPending ? (
+                <Spinner />
+              ) : (
+                <ModelSelector
+                  models={models?.models}
+                  selectedModelId={selectedModel}
+                  onModelSelect={setSelectedModel}
+                />
+              )}
             </div>
 
             <Button
