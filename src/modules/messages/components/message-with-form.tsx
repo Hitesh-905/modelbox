@@ -1,12 +1,14 @@
 "use client";
 
-import { Fragment, useState, useMemo } from "react";
+import { Fragment, useState, useMemo, useEffect, useRef } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
+import { useSearchParams, useRouter } from "next/navigation";
 import { RotateCcw, StopCircle } from "lucide-react";
 
 import { useGetChatById } from "@/modules/chat/hooks/chat";
 import { useAIModels } from "@/modules/ai-agent/hook/ai-agent";
+import { useChatStore } from "@/modules/chat/store/chat-store";
 import { ModelSelector } from "@/modules/chat/components/model-selector";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -46,11 +48,17 @@ interface UIMessageLike {
 const MessageWithForm = ({ chatId }: MessageWithFormProps) => {
   const { data: models, isPending: isModelLoading } = useAIModels();
   const { data, isPending } = useGetChatById(chatId);
+  const { hasChatBeenTriggered, markChatAsTriggered } = useChatStore();
 
   const [selectedModel, setSelectedModel] = useState<string | null>(
     data?.data?.model || null
   );
   const [input, setInput] = useState("");
+
+  const hasAutoTriggered = useRef(false);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const shouldAutoTrigger = searchParams.get("autoTrigger") === "true";
 
   // 1. Format database messages into AI SDK UI format
   const initialMessages = useMemo<UIMessageLike[]>(() => {
@@ -86,6 +94,61 @@ const MessageWithForm = ({ chatId }: MessageWithFormProps) => {
       api: "/api/chat",
     }),
   });
+
+  // Auto-select the chat's saved model once loaded
+  useEffect(() => {
+    if (data?.data?.model && !selectedModel) {
+      setSelectedModel(data.data.model);
+    }
+  }, [data, selectedModel]);
+
+  // Auto-trigger AI stream for newly created chats (?autoTrigger=true)
+  useEffect(() => {
+    if (
+      !shouldAutoTrigger ||
+      hasAutoTriggered.current ||
+      hasChatBeenTriggered(chatId) ||
+      !selectedModel ||
+      initialMessages.length === 0
+    ) {
+      return;
+    }
+
+    const lastMessage = initialMessages[initialMessages.length - 1];
+
+    // Only auto-trigger if the latest message is from the user
+    if (lastMessage.role !== "user") {
+      return;
+    }
+
+    // Mark as triggered in both ref and Zustand store to prevent duplicates
+    hasAutoTriggered.current = true;
+    markChatAsTriggered(chatId);
+
+    // Trigger the stream without duplicating the user message in the DB
+    sendMessage(
+      { text: "" },
+      {
+        body: {
+          model: selectedModel,
+          chatId,
+          skipUserMessage: true,
+        },
+      }
+    );
+
+    // Remove ?autoTrigger=true from the URL without scrolling
+    router.replace(`/chat/${chatId}`, { scroll: false });
+  }, [
+    shouldAutoTrigger,
+    chatId,
+    selectedModel,
+    initialMessages,
+    hasChatBeenTriggered,
+    markChatAsTriggered,
+    sendMessage,
+    router,
+  ]);
 
   // 3. Merge persisted DB messages with live optimistic messages
   const messagesToRender: UIMessageLike[] = [
